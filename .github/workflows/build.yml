@@ -11,13 +11,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download project
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract VoxelVR
+      - name: Extract VoxelVR launcher
         run: |
+          test -f VoxelVR-Launcher-v0.3.0.zip
+          mkdir -p source
           unzip -q VoxelVR-Launcher-v0.3.0.zip -d source
-          cd source/VoxelVR-Launcher
+          test -f source/VoxelVR-Launcher/settings.gradle.kts
 
       - name: Install Java
         uses: actions/setup-java@v4
@@ -27,21 +29,29 @@ jobs:
 
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: |
-          cd source/VoxelVR-Launcher
-          gradle --no-daemon assembleDebug
+      - name: Build debug APK
+        working-directory: source/VoxelVR-Launcher
+        run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
+      - name: Verify debug APK
+        run: |
+          APK="source/VoxelVR-Launcher/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: VoxelVR-APK
+          name: VoxelVR-debug-APK
           path: source/VoxelVR-Launcher/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
